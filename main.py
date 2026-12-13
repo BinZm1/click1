@@ -422,7 +422,7 @@ if st.session_state.critical_chance < 50:
 
     st.caption(
         f"다음 구매 후 확률: "
-        f"{st.session_state.critical_chance + 1}%"
+        f"{st.session_state.critical_chance + 50}%"
     )
 
     st.button(
