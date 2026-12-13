@@ -514,257 +514,244 @@ st.button(
 st.divider()
 
 
+
 # =========================
-# 일반 업그레이드 상점
+# 상점 탭 만들기
 # =========================
 
-st.header("🛒 업그레이드 상점")
-
-st.subheader("⚡ 클릭 강화")
-
-st.write("클릭당 골드 획득량 +1")
-st.write(f"가격: **{st.session_state.price:,} GOLD**")
-
-st.caption("다음 가격 상승 확률")
-st.write("🟢 50% → 1.5배")
-st.write("🟡 45% → 2배")
-st.write("🔵 5% → 1.1배")
-
-st.button(
-    "클릭 강화 구매",
-    use_container_width=True,
-    on_click=buy_click_upgrade
-)
+shop_tab, pet_tab = st.tabs([
+    "🛒 일반 상점",
+    "🐾 펫 상점"
+])
 
 
 # =========================
-# 크리티컬 상점
+# 일반 상점
 # =========================
 
-st.divider()
+with shop_tab:
 
-st.subheader("💥 크리티컬 강화")
+    st.header("🛒 업그레이드 상점")
 
-st.write(
-    f"현재 확률: **{st.session_state.critical_chance}%**"
-)
+    # 클릭 강화
+    st.subheader("⚡ 클릭 강화")
 
-st.write("성공 시 골드 2배 + 클릭 횟수 2배")
-st.write("최대 확률: 50%")
+    st.write("클릭당 골드 획득량 +1")
+    st.write(f"가격: **{st.session_state.price:,} GOLD**")
 
-if st.session_state.critical_chance < 50:
-
-    st.write(
-        f"다음 가격: **{st.session_state.critical_price:,} GOLD**"
-    )
+    st.caption("다음 가격 상승 확률")
+    st.write("🟢 50% → 1.5배")
+    st.write("🟡 45% → 2배")
+    st.write("🔵 5% → 1.1배")
 
     st.button(
-        "💥 크리티컬 구매",
+        "클릭 강화 구매",
         use_container_width=True,
-        on_click=buy_critical
+        on_click=buy_click_upgrade,
+        key="shop_click_upgrade"
     )
 
-else:
-    st.success("크리티컬 최대 확률 달성!")
+    st.divider()
 
+    # 크리티컬
+    st.subheader("💥 크리티컬 강화")
 
-# =========================
-# 오토 클릭커 상점
-# =========================
+    st.metric(
+        "현재 크리티컬 확률",
+        f"{st.session_state.critical_chance}%"
+    )
 
-st.divider()
+    st.write("성공 시 골드 2배 + 클릭 횟수 2배")
+    st.write("최대 확률: 50%")
 
-st.header("🤖 오토 클릭커")
+    if st.session_state.critical_chance < 50:
 
-if st.session_state.clicks >= 1000:
-
-    if not st.session_state.auto_owned:
-
-        st.write("가격: **10,000 GOLD**")
-        st.write("1초마다 골드 +1")
+        st.write(
+            f"다음 가격: **{st.session_state.critical_price:,} GOLD**"
+        )
 
         st.button(
-            "오토 클릭커 구매",
+            "💥 크리티컬 구매",
             use_container_width=True,
-            on_click=buy_auto
+            on_click=buy_critical,
+            key="shop_critical"
         )
 
     else:
+        st.success("크리티컬 최대 확률 달성!")
 
-        st.success("오토 클릭커 보유 중!")
+    st.divider()
 
-        st.write(
-            f"획득량: {st.session_state.auto_power} GOLD"
+    # 오토 클릭커
+    st.subheader("🤖 오토 클릭커")
+
+    if st.session_state.clicks >= 1000:
+
+        if not st.session_state.auto_owned:
+
+            st.write("가격: **10,000 GOLD**")
+            st.write("1초마다 골드 +1")
+
+            st.button(
+                "오토 클릭커 구매",
+                use_container_width=True,
+                on_click=buy_auto,
+                key="shop_auto"
+            )
+
+        else:
+
+            st.success("오토 클릭커 보유 중!")
+
+            st.write(
+                f"자동 획득량: {st.session_state.auto_power} GOLD"
+            )
+
+            st.write(
+                f"획득 간격: {st.session_state.auto_interval:.2f}초"
+            )
+
+            st.write(
+                f"업그레이드 가격: "
+                f"{st.session_state.auto_upgrade_price:,} GOLD"
+            )
+
+            st.button(
+                "⚙️ 오토 클릭커 업그레이드",
+                use_container_width=True,
+                on_click=buy_auto_upgrade,
+                disabled=st.session_state.auto_interval <= 0.10,
+                key="shop_auto_upgrade"
+            )
+
+    else:
+
+        st.info(
+            f"오토 클릭커 해금까지 "
+            f"{1000 - st.session_state.clicks:,}번 클릭!"
         )
-
-        st.write(
-            f"간격: {st.session_state.auto_interval:.2f}초"
-        )
-
-        st.write(
-            f"강화 가격: {st.session_state.auto_upgrade_price:,} GOLD"
-        )
-
-        st.button(
-            "⚙️ 오토 클릭커 업그레이드",
-            use_container_width=True,
-            disabled=(st.session_state.auto_interval <= 0.10),
-            on_click=buy_auto_upgrade
-        )
-
-else:
-    st.info(
-        f"오토 클릭커 해금까지 "
-        f"{1000 - st.session_state.clicks:,}번 클릭!"
-    )
 
 
 # =========================
-# 🐾 펫 상점
+# 펫 상점
+# =========================
+
+with pet_tab:
+
+    st.header("🐾 펫 상점")
+
+    st.caption("귀여운 펫들이 자동으로 골드를 벌어 줍니다!")
+
+    # 고양이
+    st.subheader("🐱 고양이")
+
+    if st.session_state.cat_owned:
+
+        st.success("고양이를 보유하고 있습니다!")
+
+        st.write("획득 골드: 100 ~ 200")
+        st.write(
+            f"현재 간격: {st.session_state.cat_interval}초"
+        )
+
+        st.write(
+            f"누적 수익: {st.session_state.cat_total_earned:,} GOLD"
+        )
+
+        if st.session_state.cat_interval > 1:
+
+            st.write(
+                f"업그레이드 가격: "
+                f"{st.session_state.cat_upgrade_price:,} GOLD"
+            )
+
+            st.caption("업그레이드 효과: 획득 간격 -1초")
+
+            st.button(
+                "🐱 고양이 업그레이드",
+                use_container_width=True,
+                on_click=upgrade_cat,
+                key="pet_cat_upgrade"
+            )
+
+        else:
+            st.success("고양이 최대 속도 달성! (1초)")
+
+    else:
+
+        st.write("10초마다 100 ~ 200 GOLD 획득")
+        st.write("가격: **2,500 GOLD**")
+
+        st.button(
+            "🐱 고양이 구매",
+            use_container_width=True,
+            on_click=buy_cat,
+            key="pet_cat_buy"
+        )
+
+    st.divider()
+
+    # 강아지
+    st.subheader("🐶 강아지")
+
+    if st.session_state.dog_owned:
+
+        st.success("강아지를 보유하고 있습니다!")
+
+        st.write("획득 골드: 10 ~ 500")
+        st.write(
+            f"현재 간격: {st.session_state.dog_interval}초"
+        )
+
+        st.write(
+            f"누적 수익: {st.session_state.dog_total_earned:,} GOLD"
+        )
+
+        if st.session_state.dog_interval > 1:
+
+            st.write(
+                f"업그레이드 가격: "
+                f"{st.session_state.dog_upgrade_price:,} GOLD"
+            )
+
+            st.caption("업그레이드 효과: 획득 간격 -1초")
+
+            st.button(
+                "🐶 강아지 업그레이드",
+                use_container_width=True,
+                on_click=upgrade_dog,
+                key="pet_dog_upgrade"
+            )
+
+        else:
+            st.success("강아지 최대 속도 달성! (1초)")
+
+    else:
+
+        st.write("15초마다 10 ~ 500 GOLD 획득")
+        st.write("가격: **2,500 GOLD**")
+
+        st.button(
+            "🐶 강아지 구매",
+            use_container_width=True,
+            on_click=buy_dog,
+            key="pet_dog_buy"
+        )
+
+
+# =========================
+# 게임 통계
 # =========================
 
 st.divider()
 
-st.header("🐾 펫 상점")
+with st.expander("📊 게임 통계 보기"):
 
-st.caption(
-    "펫은 일정 시간마다 무작위 골드를 가져옵니다."
-)
-
-
-# -------------------------
-# 고양이
-# -------------------------
-
-st.markdown(
-    '<div class="pet-box">',
-    unsafe_allow_html=True
-)
-
-st.subheader("🐱 고양이")
-
-if st.session_state.cat_owned:
-
-    st.success("고양이 보유 중!")
-
-    st.write(
-        f"보상: **100 ~ 200 GOLD**"
-    )
-
-    st.write(
-        f"현재 수익 간격: **{st.session_state.cat_interval}초**"
-    )
-
-    st.write(
-        f"누적 수익: **{st.session_state.cat_total_earned:,} GOLD**"
-    )
-
-    if st.session_state.cat_interval > 1:
-
-        st.write(
-            f"업그레이드 가격: "
-            f"**{st.session_state.cat_upgrade_price:,} GOLD**"
-        )
-
-        st.caption(
-            "구매 시 획득 간격 -1초 / 다음 가격 5배"
-        )
-
-        st.button(
-            "🐱 고양이 업그레이드",
-            use_container_width=True,
-            on_click=upgrade_cat
-        )
-
-    else:
-        st.success("고양이 최대 속도 달성! (1초)")
-
-else:
-
-    st.write("10초마다 100 ~ 200 GOLD 획득")
-    st.write("구매 가격: **2,500 GOLD**")
-
-    st.button(
-        "🐱 고양이 구매",
-        use_container_width=True,
-        on_click=buy_cat
-    )
-
-st.markdown("</div>", unsafe_allow_html=True)
-
-
-# -------------------------
-# 강아지
-# -------------------------
-
-st.markdown(
-    '<div class="pet-box">',
-    unsafe_allow_html=True
-)
-
-st.subheader("🐶 강아지")
-
-if st.session_state.dog_owned:
-
-    st.success("강아지 보유 중!")
-
-    st.write(
-        "보상: **10 ~ 500 GOLD**"
-    )
-
-    st.write(
-        f"현재 수익 간격: **{st.session_state.dog_interval}초**"
-    )
-
-    st.write(
-        f"누적 수익: **{st.session_state.dog_total_earned:,} GOLD**"
-    )
-
-    if st.session_state.dog_interval > 1:
-
-        st.write(
-            f"업그레이드 가격: "
-            f"**{st.session_state.dog_upgrade_price:,} GOLD**"
-        )
-
-        st.caption(
-            "구매 시 획득 간격 -1초 / 다음 가격 5배"
-        )
-
-        st.button(
-            "🐶 강아지 업그레이드",
-            use_container_width=True,
-            on_click=upgrade_dog
-        )
-
-    else:
-        st.success("강아지 최대 속도 달성! (1초)")
-
-else:
-
-    st.write("15초마다 10 ~ 500 GOLD 획득")
-    st.write("구매 가격: **2,500 GOLD**")
-
-    st.button(
-        "🐶 강아지 구매",
-        use_container_width=True,
-        on_click=buy_dog
-    )
-
-st.markdown("</div>", unsafe_allow_html=True)
-
-
-# =========================
-# 통계
-# =========================
-
-st.divider()
-
-st.header("📊 게임 통계")
-
-st.write(f"총 클릭 횟수: {st.session_state.clicks:,}")
-st.write(f"총 크리티컬 횟수: {st.session_state.critical_hits:,}")
-st.write(f"고양이 누적 수익: {st.session_state.cat_total_earned:,} GOLD")
-st.write(f"강아지 누적 수익: {st.session_state.dog_total_earned:,} GOLD")
+    st.write(f"총 클릭 횟수: {st.session_state.clicks:,}")
+    st.write(f"크리티컬 횟수: {st.session_state.critical_hits:,}")
+    st.write(f"크리티컬 확률: {st.session_state.critical_chance}%")
+    st.write(f"고양이 누적 수익: {st.session_state.cat_total_earned:,} GOLD")
+    st.write(f"강아지 누적 수익: {st.session_state.dog_total_earned:,} GOLD")
 
 st.caption("GOLD CLICKER | Have fun!")
+
