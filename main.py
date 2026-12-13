@@ -29,6 +29,16 @@ RARITY_STATS = {
     "사파이어": 30
 }
 
+RARITY_EMOJI = {
+    "나무": "🪵",
+    "브론즈": "🥉",
+    "은": "🥈",
+    "골드": "🥇",
+    "에메랄드": "💚",
+    "루비": "❤️",
+    "사파이어": "💎"
+}
+
 CHESTS = {
     "wood": {
         "name": "🪵 나무 상자",
@@ -64,21 +74,13 @@ CHESTS = {
 
 
 # =====================================
-# 2. 장비 데이터
+# 2. 장비 초기화
 # =====================================
 
 def make_equipment():
 
     return {
-        "necklace": {
-            rarity: {
-                "owned": False,
-                "duplicates": 0,
-                "level": 0
-            }
-            for rarity in RARITIES
-        },
-        "ring": {
+        slot: {
             rarity: {
                 "owned": False,
                 "duplicates": 0,
@@ -86,6 +88,7 @@ def make_equipment():
             }
             for rarity in RARITIES
         }
+        for slot in ["necklace", "ring"]
     }
 
 
@@ -121,12 +124,12 @@ defaults = {
     "dog_last_time": time.time(),
     "dog_total_earned": 0,
 
-    # 미션
+    # 성장 미션
     "claimed_milestones": [],
 
     # 장비
-    "chest_opened": 0,
     "equipment": make_equipment(),
+    "chest_opened": 0,
 
     # 알림
     "notice": "",
@@ -139,19 +142,47 @@ for key, value in defaults.items():
 
 
 # =====================================
-# 3. 장비 능력치 계산
+# 3. 성장 미션
+# =====================================
+
+MILESTONES = [
+    (100, "🥉 첫 번째 도전", 250),
+    (250, "🥈 성실한 광부", 500),
+    (500, "🥇 금광 탐험가", 1500),
+    (750, "💎 황금의 전설", 3000)
+]
+
+
+# =====================================
+# 4. 장비 능력치
 # =====================================
 
 def best_equipment(slot):
 
-    for rarity in reversed(RARITIES):
+    owned_items = []
+
+    for rarity in RARITIES:
 
         item = st.session_state.equipment[slot][rarity]
 
         if item["owned"]:
-            return rarity, item["level"]
 
-    return None, 0
+            bonus = (
+                RARITY_STATS[rarity]
+                + item["level"] * 0.5
+            )
+
+            owned_items.append(
+                (bonus, rarity, item["level"])
+            )
+
+    if not owned_items:
+        return None, 0
+
+    # 실제 능력치가 가장 높은 장비 자동 장착
+    bonus, rarity, level = max(owned_items)
+
+    return rarity, level
 
 
 def equipment_bonus(slot):
@@ -161,7 +192,10 @@ def equipment_bonus(slot):
     if rarity is None:
         return 0
 
-    return RARITY_STATS[rarity] + level * 0.5
+    return (
+        RARITY_STATS[rarity]
+        + level * 0.5
+    )
 
 
 def gold_multiplier():
@@ -194,7 +228,7 @@ def format_percent(value):
 
 
 # =====================================
-# 4. 알림
+# 5. 알림
 # =====================================
 
 def notify(message, kind="info"):
@@ -204,16 +238,8 @@ def notify(message, kind="info"):
 
 
 # =====================================
-# 5. 성장 미션
+# 6. 성장 미션 확인
 # =====================================
-
-MILESTONES = [
-    (100, "🥉 첫 번째 도전", 250),
-    (250, "🥈 성실한 광부", 500),
-    (500, "🥇 금광 탐험가", 1500),
-    (750, "💎 황금의 전설", 3000)
-]
-
 
 def check_milestones():
 
@@ -230,12 +256,14 @@ def check_milestones():
             and target not in claimed
         ):
 
-            st.session_state.gold += get_gold(reward)
+            earned = get_gold(reward)
+
+            st.session_state.gold += earned
 
             claimed.add(target)
 
             completed.append(
-                f"{name} +{get_gold(reward):,} GOLD"
+                f"{name} +{earned:,} GOLD"
             )
 
     st.session_state.claimed_milestones = sorted(claimed)
@@ -244,7 +272,7 @@ def check_milestones():
 
 
 # =====================================
-# 6. 클릭 시스템
+# 7. 클릭 시스템
 # =====================================
 
 def click_gold():
@@ -292,7 +320,7 @@ def click_gold():
 
 
 # =====================================
-# 7. 클릭 강화
+# 8. 클릭 강화
 # =====================================
 
 def buy_click_upgrade():
@@ -331,13 +359,13 @@ def buy_click_upgrade():
 
 
 # =====================================
-# 8. 크리티컬 강화
+# 9. 크리티컬 강화
 # =====================================
 
 def buy_critical():
 
     if st.session_state.critical_chance >= 50:
-        notify("크리티컬 강화 최대치입니다!", "info")
+        notify("크리티컬 기본 확률 최대치입니다!", "info")
         return
 
     price = st.session_state.critical_price
@@ -357,7 +385,7 @@ def buy_critical():
 
 
 # =====================================
-# 9. 오토 클릭커
+# 10. 오토 클릭커
 # =====================================
 
 def buy_auto():
@@ -386,6 +414,7 @@ def buy_auto_upgrade():
         return
 
     st.session_state.gold -= price
+
     st.session_state.auto_power += 1
 
     st.session_state.auto_interval = round(
@@ -404,7 +433,7 @@ def buy_auto_upgrade():
 
 
 # =====================================
-# 10. 펫 구매
+# 11. 펫 시스템
 # =====================================
 
 def buy_cat():
@@ -452,12 +481,15 @@ def upgrade_cat():
         return
 
     st.session_state.gold -= price
+    st.session_state.cat_interval = max(
+        1,
+        st.session_state.cat_interval - 1
+    )
 
-    st.session_state.cat_interval -= 1
     st.session_state.cat_upgrade_price *= 5
     st.session_state.cat_last_time = time.time()
 
-    notify("고양이 업그레이드 성공!", "success")
+    notify("🐱 고양이 업그레이드 성공!", "success")
 
 
 def upgrade_dog():
@@ -473,22 +505,24 @@ def upgrade_dog():
         return
 
     st.session_state.gold -= price
+    st.session_state.dog_interval = max(
+        1,
+        st.session_state.dog_interval - 1
+    )
 
-    st.session_state.dog_interval -= 1
     st.session_state.dog_upgrade_price *= 5
     st.session_state.dog_last_time = time.time()
 
-    notify("강아지 업그레이드 성공!", "success")
+    notify("🐶 강아지 업그레이드 성공!", "success")
 
 
 # =====================================
-# 11. 상자 열기
+# 12. 장비 상자
 # =====================================
 
 def open_chest(chest_type):
 
     chest = CHESTS[chest_type]
-
     price = chest["price"]
 
     if st.session_state.gold < price:
@@ -499,14 +533,12 @@ def open_chest(chest_type):
 
     weights = chest["weights"]
 
-    # 등급 결정
     rarity = random.choices(
         list(weights.keys()),
         weights=list(weights.values()),
         k=1
     )[0]
 
-    # 목걸이 또는 반지 결정
     slot = random.choice([
         "necklace",
         "ring"
@@ -517,7 +549,6 @@ def open_chest(chest_type):
     if not item["owned"]:
 
         item["owned"] = True
-
         result = "새로운 장비 획득!"
 
     else:
@@ -535,18 +566,14 @@ def open_chest(chest_type):
         "목걸이" if slot == "necklace" else "반지"
     )
 
-    item_bonus = RARITY_STATS[rarity]
-
     notify(
-        f"🎁 {chest['name']} 결과: "
-        f"{rarity} 등급 {slot_name}! "
-        f"기본 능력치 +{item_bonus}% | {result}",
+        f"🎁 {rarity} 등급 {slot_name}! {result}",
         "success"
     )
 
 
 # =====================================
-# 12. 장비 강화
+# 13. 장비 강화
 # =====================================
 
 def upgrade_equipment(slot, rarity):
@@ -557,11 +584,11 @@ def upgrade_equipment(slot, rarity):
         return
 
     if item["level"] >= 10:
-        notify("장비가 최대 강화 단계입니다!", "info")
+        notify("최대 강화입니다!", "info")
         return
 
     if item["duplicates"] < 10:
-        notify("중복 장비가 10개 필요합니다!", "error")
+        notify("중복 장비 10개가 필요합니다!", "error")
         return
 
     item["duplicates"] -= 10
@@ -569,7 +596,7 @@ def upgrade_equipment(slot, rarity):
 
     notify(
         f"{rarity} {slot_name(slot)} "
-        f"+{item['level']} 강화 성공!",
+        f"+{item['level']}강 성공!",
         "success"
     )
 
@@ -582,11 +609,12 @@ def slot_name(slot):
 
 
 # =====================================
-# 13. 디자인
+# 14. 디자인
 # =====================================
 
 st.markdown("""
 <style>
+
 .stApp {
     background-color: #171923;
     color: white;
@@ -607,49 +635,26 @@ div.stButton > button {
     font-weight: bold;
 }
 
-.gold-box {
-    background: #252a3a;
-    padding: 18px;
+.status-box {
+    background-color: #252a3a;
+    padding: 16px;
     border-radius: 14px;
-    text-align: center;
     border: 1px solid #454b60;
 }
 
-.pet-box, .equipment-box {
-    background: #252a3a;
-    padding: 15px;
-    border-radius: 14px;
-    border: 1px solid #454b60;
-    margin-bottom: 12px;
-}
 </style>
 """, unsafe_allow_html=True)
 
 
 # =====================================
-# 14. 제목과 알림
+# 15. 게임 제목
 # =====================================
 
 st.title("🪙 GOLD CLICKER")
 
-if st.session_state.notice:
-
-    kind = st.session_state.notice_type
-
-    if kind == "success":
-        st.success(st.session_state.notice)
-
-    elif kind == "error":
-        st.error(st.session_state.notice)
-
-    else:
-        st.info(st.session_state.notice)
-
-    st.session_state.notice = ""
-
 
 # =====================================
-# 15. 자동 수익 시스템
+# 16. 자동 골드 및 플레이어 상태창
 # =====================================
 
 has_producer = (
@@ -659,12 +664,14 @@ has_producer = (
 )
 
 
-@st.fragment(run_every=1.0 if has_producer else None)
+@st.fragment(
+    run_every=1.0 if has_producer else None
+)
 def passive_income():
 
     now = time.time()
 
-    # 오토 클릭커
+    # 오토 클릭커 수익
     if st.session_state.auto_owned:
 
         interval = st.session_state.auto_interval
@@ -678,15 +685,17 @@ def passive_income():
 
         if ticks > 0:
 
-            st.session_state.gold += (
-                ticks * get_gold(st.session_state.auto_power)
+            earned = get_gold(
+                ticks * st.session_state.auto_power
             )
+
+            st.session_state.gold += earned
 
             st.session_state.last_auto_time += (
                 ticks * interval
             )
 
-    # 고양이
+    # 고양이 수익
     if st.session_state.cat_owned:
 
         interval = st.session_state.cat_interval
@@ -712,7 +721,7 @@ def passive_income():
                 ticks * interval
             )
 
-    # 강아지
+    # 강아지 수익
     if st.session_state.dog_owned:
 
         interval = st.session_state.dog_interval
@@ -738,65 +747,130 @@ def passive_income():
                 ticks * interval
             )
 
-    # 골드 표시
-    st.markdown(
-        f"""
-        <div class="gold-box">
-            <div style="color:#ffd43b;font-size:14px;">
-                YOUR GOLD
-            </div>
-            <div style="
-                color:#ffd43b;
-                font-size:42px;
-                font-weight:bold;">
-                🪙 {st.session_state.gold:,}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
+    # 현재 장비 계산
+    necklace_rarity, necklace_level = best_equipment("necklace")
+    ring_rarity, ring_level = best_equipment("ring")
+
+    necklace_text = (
+        f"{RARITY_EMOJI[necklace_rarity]} "
+        f"{necklace_rarity} +{necklace_level}강"
+        if necklace_rarity else "미착용"
     )
+
+    ring_text = (
+        f"{RARITY_EMOJI[ring_rarity]} "
+        f"{ring_rarity} +{ring_level}강"
+        if ring_rarity else "미착용"
+    )
+
+    # 플레이어 상태창
+    with st.container(border=True):
+
+        st.markdown("### 👤 PLAYER STATUS")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            st.metric(
+                "🪙 보유 골드",
+                f"{st.session_state.gold:,}"
+            )
+
+        with col2:
+
+            st.metric(
+                "🖱️ 총 클릭 수",
+                f"{st.session_state.clicks:,}"
+            )
+
+        st.divider()
+
+        st.markdown("### ⚔️ 현재 장착 장비")
+
+        gear1, gear2 = st.columns(2)
+
+        with gear1:
+
+            st.write("📿 목걸이")
+            st.write(f"**{necklace_text}**")
+
+            st.caption(
+                f"골드 보너스 "
+                f"+{format_percent(equipment_bonus('necklace'))}"
+            )
+
+        with gear2:
+
+            st.write("💍 반지")
+            st.write(f"**{ring_text}**")
+
+            st.caption(
+                f"크리티컬 보너스 "
+                f"+{format_percent(equipment_bonus('ring'))}"
+            )
+
+        st.divider()
+
+        col3, col4 = st.columns(2)
+
+        with col3:
+
+            st.metric(
+                "클릭당 골드",
+                f"+{st.session_state.power}"
+            )
+
+        with col4:
+
+            st.metric(
+                "최종 크리티컬",
+                format_percent(effective_critical())
+            )
+
+        if st.session_state.auto_owned:
+            st.success(
+                f"🤖 오토 클릭커 작동 중: "
+                f"{st.session_state.auto_power} GOLD / "
+                f"{st.session_state.auto_interval:.2f}초"
+            )
+
+        if st.session_state.cat_owned:
+            st.caption(
+                f"🐱 고양이: {st.session_state.cat_interval}초마다 수익"
+            )
+
+        if st.session_state.dog_owned:
+            st.caption(
+                f"🐶 강아지: {st.session_state.dog_interval}초마다 수익"
+            )
 
 
 passive_income()
 
 
 # =====================================
-# 16. 능력치
+# 17. 알림 표시
 # =====================================
 
-st.divider()
+if st.session_state.notice:
 
-col1, col2 = st.columns(2)
+    kind = st.session_state.notice_type
 
-with col1:
-    st.metric(
-        "총 클릭 횟수",
-        f"{st.session_state.clicks:,}"
-    )
+    if kind == "success":
+        st.success(st.session_state.notice)
 
-with col2:
-    st.metric(
-        "클릭당 골드",
-        f"+{st.session_state.power}"
-    )
+    elif kind == "error":
+        st.error(st.session_state.notice)
 
-col3, col4 = st.columns(2)
+    else:
+        st.info(st.session_state.notice)
 
-with col3:
-    st.metric(
-        "골드 보너스",
-        f"+{format_percent(equipment_bonus('necklace'))}"
-    )
-
-with col4:
-    st.metric(
-        "최종 크리티컬",
-        format_percent(effective_critical())
-    )
+    st.session_state.notice = ""
 
 
 # =====================================
-# 17. 클릭 버튼
+# 18. 클릭 버튼
 # =====================================
 
 st.divider()
@@ -810,7 +884,7 @@ st.button(
 
 
 # =====================================
-# 18. 성장 미션
+# 19. 성장 미션
 # =====================================
 
 st.divider()
@@ -823,7 +897,7 @@ with st.expander(
     clicks = st.session_state.clicks
 
     st.write(
-        f"진행도: **{clicks:,} / 1,000**"
+        f"진행도: {clicks:,} / 1,000"
     )
 
     st.progress(
@@ -834,7 +908,9 @@ with st.expander(
 
         if target in st.session_state.claimed_milestones:
 
-            st.success(f"✅ {name} - 보상 획득 완료")
+            st.success(
+                f"✅ {name} - 보상 획득 완료"
+            )
 
         else:
 
@@ -844,16 +920,18 @@ with st.expander(
             )
 
     if clicks >= 1000:
+
         st.success("🤖 오토 클릭커 해금 완료!")
 
     else:
+
         st.info(
             f"오토 클릭커까지 {1000 - clicks:,} 클릭 남음!"
         )
 
 
 # =====================================
-# 19. 상점 탭
+# 20. 상점 탭
 # =====================================
 
 shop_tab, pet_tab, equipment_tab = st.tabs([
@@ -864,7 +942,7 @@ shop_tab, pet_tab, equipment_tab = st.tabs([
 
 
 # =====================================
-# 20. 일반 상점
+# 21. 일반 상점
 # =====================================
 
 with shop_tab:
@@ -874,18 +952,18 @@ with shop_tab:
     # 클릭 강화
     st.subheader("⚡ 클릭 강화")
 
-    st.write("클릭당 골드 +1")
+    st.write("클릭당 골드 획득량 +1")
 
     st.write(
         f"가격: **{st.session_state.price:,} GOLD**"
     )
 
-    st.write("50% 확률 → 1.5배")
-    st.write("45% 확률 → 2배")
-    st.write("5% 확률 → 1.1배")
+    st.write("🟢 50% 확률 → 1.5배")
+    st.write("🟡 45% 확률 → 2배")
+    st.write("🔵 5% 확률 → 1.1배")
 
     st.button(
-        "클릭 강화 구매",
+        "⚡ 클릭 강화 구매",
         use_container_width=True,
         on_click=buy_click_upgrade,
         key="shop_click"
@@ -901,20 +979,22 @@ with shop_tab:
     )
 
     st.write(
-        f"반지 보너스: +{format_percent(equipment_bonus('ring'))}"
+        f"반지 보너스: "
+        f"+{format_percent(equipment_bonus('ring'))}"
     )
 
     st.write(
-        f"실제 크리티컬 확률: "
+        f"최종 확률: "
         f"**{format_percent(effective_critical())}**"
     )
 
-    st.write("최대 기본 강화 확률: 50%")
+    st.write("기본 확률 최대치: 50%")
 
     if st.session_state.critical_chance < 50:
 
         st.write(
-            f"가격: {st.session_state.critical_price:,} GOLD"
+            f"가격: "
+            f"{st.session_state.critical_price:,} GOLD"
         )
 
         st.button(
@@ -925,6 +1005,7 @@ with shop_tab:
         )
 
     else:
+
         st.success("기본 크리티컬 강화 완료!")
 
     st.divider()
@@ -936,11 +1017,11 @@ with shop_tab:
 
         if not st.session_state.auto_owned:
 
-            st.write("가격: 10,000 GOLD")
-            st.write("1초마다 +1 GOLD")
+            st.write("구매 가격: 10,000 GOLD")
+            st.write("1초마다 자동으로 골드 +1")
 
             st.button(
-                "오토 클릭커 구매",
+                "🤖 오토 클릭커 구매",
                 use_container_width=True,
                 on_click=buy_auto,
                 key="shop_auto"
@@ -951,11 +1032,11 @@ with shop_tab:
             st.success("오토 클릭커 보유 중!")
 
             st.write(
-                f"자동 획득량: {st.session_state.auto_power}"
+                f"자동 획득량: {st.session_state.auto_power} GOLD"
             )
 
             st.write(
-                f"간격: {st.session_state.auto_interval:.2f}초"
+                f"획득 간격: {st.session_state.auto_interval:.2f}초"
             )
 
             st.write(
@@ -964,7 +1045,7 @@ with shop_tab:
             )
 
             st.button(
-                "오토 클릭커 강화",
+                "⚙️ 오토 클릭커 강화",
                 use_container_width=True,
                 disabled=st.session_state.auto_interval <= 0.10,
                 on_click=buy_auto_upgrade,
@@ -979,12 +1060,14 @@ with shop_tab:
 
 
 # =====================================
-# 21. 펫 상점
+# 22. 펫 상점
 # =====================================
 
 with pet_tab:
 
     st.header("🐾 펫 상점")
+
+    st.caption("펫은 자동으로 골드를 가져옵니다.")
 
     # 고양이
     st.subheader("🐱 고양이")
@@ -994,6 +1077,7 @@ with pet_tab:
         st.success("고양이 보유 중!")
 
         st.write("100~200 GOLD 획득")
+
         st.write(
             f"현재 간격: {st.session_state.cat_interval}초"
         )
@@ -1010,7 +1094,7 @@ with pet_tab:
                 f"{st.session_state.cat_upgrade_price:,} GOLD"
             )
 
-            st.caption("간격 -1초 / 가격 5배")
+            st.caption("획득 간격 -1초 / 가격 5배")
 
             st.button(
                 "🐱 고양이 강화",
@@ -1020,7 +1104,8 @@ with pet_tab:
             )
 
         else:
-            st.success("고양이 최대 속도!")
+
+            st.success("고양이 최대 속도 달성!")
 
     else:
 
@@ -1061,7 +1146,7 @@ with pet_tab:
                 f"{st.session_state.dog_upgrade_price:,} GOLD"
             )
 
-            st.caption("간격 -1초 / 가격 5배")
+            st.caption("획득 간격 -1초 / 가격 5배")
 
             st.button(
                 "🐶 강아지 강화",
@@ -1071,7 +1156,8 @@ with pet_tab:
             )
 
         else:
-            st.success("강아지 최대 속도!")
+
+            st.success("강아지 최대 속도 달성!")
 
     else:
 
@@ -1087,7 +1173,7 @@ with pet_tab:
 
 
 # =====================================
-# 22. 장비 상점
+# 23. 장비 상점
 # =====================================
 
 with equipment_tab:
@@ -1095,77 +1181,69 @@ with equipment_tab:
     st.header("⚔️ 장비 상점")
 
     st.caption(
-        "목걸이는 골드 획득량을, 반지는 크리티컬 확률을 증가시킵니다."
+        "목걸이는 골드 획득량, 반지는 크리티컬 확률을 높입니다."
     )
 
-    # 현재 장착 능력치
+    # 현재 장착
+    st.subheader("현재 장착 장비")
+
     necklace_rarity, necklace_level = best_equipment("necklace")
     ring_rarity, ring_level = best_equipment("ring")
 
     col1, col2 = st.columns(2)
 
     with col1:
+
         st.metric(
-            "목걸이 골드 보너스",
-            f"+{format_percent(equipment_bonus('necklace'))}"
+            "📿 목걸이",
+            necklace_rarity or "미착용"
         )
 
-        st.caption(
-            necklace_rarity or "미보유"
-        )
+        if necklace_rarity:
+            st.caption(f"+{necklace_level}강")
 
     with col2:
+
         st.metric(
-            "반지 크리티컬 보너스",
-            f"+{format_percent(equipment_bonus('ring'))}"
+            "💍 반지",
+            ring_rarity or "미착용"
         )
 
-        st.caption(
-            ring_rarity or "미보유"
-        )
-
-    st.info(
-        "각 슬롯은 가장 높은 등급의 보유 장비를 자동 장착합니다."
-    )
+        if ring_rarity:
+            st.caption(f"+{ring_level}강")
 
     st.divider()
 
     # 상자 구매
     st.subheader("🎁 장비 상자")
 
-    chest_columns = st.columns(3)
+    chest_cols = st.columns(3)
 
-    chest_ids = [
-        "wood",
-        "basic",
-        "treasure"
-    ]
+    chest_ids = ["wood", "basic", "treasure"]
 
-    for col, chest_id in zip(chest_columns, chest_ids):
+    for col, chest_id in zip(chest_cols, chest_ids):
 
         chest = CHESTS[chest_id]
 
         with col:
 
-            st.markdown(f"**{chest['name']}**")
+            st.write(f"**{chest['name']}**")
 
             st.write(
                 f"{chest['price']:,} GOLD"
             )
 
-            if st.button(
+            st.button(
                 "열기",
                 use_container_width=True,
-                key=f"open_{chest_id}"
-            ):
-
-                open_chest(chest_id)
-                st.rerun()
+                key=f"open_{chest_id}",
+                on_click=open_chest,
+                args=(chest_id,)
+            )
 
     st.divider()
 
-    # 확률 확인
-    with st.expander("📊 상자별 등장 확률 확인"):
+    with st.expander("📊 상자 확률 확인"):
 
         for chest_id in chest_ids:
 
@@ -1176,28 +1254,25 @@ with equipment_tab:
             for rarity, probability in chest["weights"].items():
 
                 st.write(
-                    f"{rarity}: {probability}%"
+                    f"{RARITY_EMOJI[rarity]} {rarity}: {probability}%"
                 )
 
             st.write("장비 종류: 목걸이 50% / 반지 50%")
 
             st.divider()
 
-    # =================================
-    # 장비 인벤토리
-    # =================================
-
+    # 인벤토리
     st.subheader("🎒 장비 인벤토리")
 
-    st.write(
-        "중복 장비 10개를 사용하면 해당 장비를 1강 강화할 수 있습니다."
+    st.caption(
+        "같은 장비 중복 10개를 사용하면 +1강 강화할 수 있습니다."
     )
 
     st.caption(
-        "강화 1회당 능력치 +0.5%p / 최대 +10강"
+        "강화마다 능력치 +0.5%p / 최대 +10강"
     )
 
-    # 목걸이 인벤토리
+    # 목걸이
     st.divider()
 
     st.subheader("📿 목걸이")
@@ -1209,7 +1284,7 @@ with equipment_tab:
         with st.container(border=True):
 
             st.write(
-                f"**📿 {rarity} 목걸이**"
+                f"**{RARITY_EMOJI[rarity]} {rarity} 목걸이**"
             )
 
             if item["owned"]:
@@ -1219,13 +1294,13 @@ with equipment_tab:
                     + item["level"] * 0.5
                 )
 
-                current_rarity, _ = best_equipment("necklace")
+                current, _ = best_equipment("necklace")
 
-                if current_rarity == rarity:
+                if current == rarity:
                     st.success("현재 장착 중")
 
                 st.write(
-                    f"능력치: 골드 획득량 +{format_percent(bonus)}"
+                    f"골드 획득량 +{format_percent(bonus)}"
                 )
 
                 st.write(
@@ -1233,7 +1308,7 @@ with equipment_tab:
                 )
 
                 st.write(
-                    f"중복 장비: {item['duplicates']}개 / 10개"
+                    f"중복: {item['duplicates']} / 10"
                 )
 
                 if item["level"] < 10:
@@ -1248,17 +1323,18 @@ with equipment_tab:
                         disabled=item["duplicates"] < 10,
                         on_click=upgrade_equipment,
                         args=("necklace", rarity),
-                        key=f"upgrade_necklace_{rarity}"
+                        key=f"necklace_{rarity}"
                     )
 
                 else:
+
                     st.success("최대 강화 완료!")
 
             else:
 
                 st.caption("아직 획득하지 못한 장비입니다.")
 
-    # 반지 인벤토리
+    # 반지
     st.divider()
 
     st.subheader("💍 반지")
@@ -1270,7 +1346,7 @@ with equipment_tab:
         with st.container(border=True):
 
             st.write(
-                f"**💍 {rarity} 반지**"
+                f"**{RARITY_EMOJI[rarity]} {rarity} 반지**"
             )
 
             if item["owned"]:
@@ -1280,13 +1356,13 @@ with equipment_tab:
                     + item["level"] * 0.5
                 )
 
-                current_rarity, _ = best_equipment("ring")
+                current, _ = best_equipment("ring")
 
-                if current_rarity == rarity:
+                if current == rarity:
                     st.success("현재 장착 중")
 
                 st.write(
-                    f"능력치: 크리티컬 확률 +{format_percent(bonus)}"
+                    f"크리티컬 확률 +{format_percent(bonus)}"
                 )
 
                 st.write(
@@ -1294,7 +1370,7 @@ with equipment_tab:
                 )
 
                 st.write(
-                    f"중복 장비: {item['duplicates']}개 / 10개"
+                    f"중복: {item['duplicates']} / 10"
                 )
 
                 if item["level"] < 10:
@@ -1309,10 +1385,11 @@ with equipment_tab:
                         disabled=item["duplicates"] < 10,
                         on_click=upgrade_equipment,
                         args=("ring", rarity),
-                        key=f"upgrade_ring_{rarity}"
+                        key=f"ring_{rarity}"
                     )
 
                 else:
+
                     st.success("최대 강화 완료!")
 
             else:
@@ -1321,37 +1398,38 @@ with equipment_tab:
 
 
 # =====================================
-# 23. 게임 통계
+# 24. 게임 통계
 # =====================================
 
 st.divider()
 
 with st.expander("📊 전체 게임 통계"):
 
-    st.write(f"총 클릭 횟수: {st.session_state.clicks:,}")
-
-    st.write(f"현재 골드: {st.session_state.gold:,}")
-
-    st.write(f"클릭당 골드: {st.session_state.power}")
-
     st.write(
-        f"기본 크리티컬: "
-        f"{st.session_state.critical_chance}%"
+        f"보유 골드: {st.session_state.gold:,}"
     )
 
     st.write(
-        f"최종 크리티컬: "
+        f"총 클릭 수: {st.session_state.clicks:,}"
+    )
+
+    st.write(
+        f"클릭당 골드: {st.session_state.power}"
+    )
+
+    st.write(
+        f"크리티컬 성공 횟수: "
+        f"{st.session_state.critical_hits:,}"
+    )
+
+    st.write(
+        f"최종 크리티컬 확률: "
         f"{format_percent(effective_critical())}"
     )
 
     st.write(
-        f"크리티컬 성공: "
-        f"{st.session_state.critical_hits:,}회"
-    )
-
-    st.write(
-        f"상자 개봉: "
-        f"{st.session_state.chest_opened:,}회"
+        f"상자 개봉 횟수: "
+        f"{st.session_state.chest_opened:,}"
     )
 
     st.write(
@@ -1364,11 +1442,26 @@ with st.expander("📊 전체 게임 통계"):
         f"{st.session_state.dog_total_earned:,} GOLD"
     )
 
+    st.write(
+        f"고양이 보유: "
+        f"{'예' if st.session_state.cat_owned else '아니오'}"
+    )
+
+    st.write(
+        f"강아지 보유: "
+        f"{'예' if st.session_state.dog_owned else '아니오'}"
+    )
+
+    st.write(
+        f"오토 클릭커 보유: "
+        f"{'예' if st.session_state.auto_owned else '아니오'}"
+    )
+
 
 # =====================================
-# 24. 하단
+# 25. 하단
 # =====================================
 
 st.divider()
 
-st.caption("🪙 GOLD CLICKER | Equipment Update")
+st.caption("🪙 GOLD CLICKER | Have fun!")
